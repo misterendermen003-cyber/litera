@@ -7581,5 +7581,89 @@ render();layout();
 })();
 </script>
 
+
+<!-- LITERA seasonal snow overlay: temporary, visual-only effect -->
+<style id="litera-snow-overlay">
+  #litera-snow-overlay-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 9999;
+    opacity: .72;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #litera-snow-overlay-canvas { display: none !important; }
+  }
+</style>
+<script id="litera-snow-overlay-script">
+(() => {
+  'use strict';
+  const now = new Date();
+  const start = new Date(2026, 11, 31, 0, 0, 0);
+  const end = new Date(2027, 0, 16, 0, 0, 0);
+  if (now < start || now >= end || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  const canvas = document.createElement('canvas');
+  canvas.id = 'litera-snow-overlay-canvas';
+  canvas.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(canvas);
+  const ctx = canvas.getContext('2d', { alpha: true });
+  if (!ctx) { canvas.remove(); return; }
+
+  let width = 0, height = 0, flakes = [], frame = 0, last = 0;
+  const rand = (min, max) => Math.random() * (max - min) + min;
+  const makeFlake = (initial = false) => ({
+    x: rand(0, width),
+    y: initial ? rand(-height, height) : rand(-35, -8),
+    radius: rand(1.1, 2.7),
+    speed: rand(0.28, 0.78),
+    drift: rand(-0.22, 0.22),
+    sway: rand(0.35, 1.1),
+    phase: rand(0, Math.PI * 2),
+    alpha: rand(0.22, 0.62)
+  });
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const count = Math.max(18, Math.min(48, Math.round(width / 28)));
+    flakes = Array.from({ length: count }, () => makeFlake(true));
+  }
+
+  function draw(time) {
+    frame = requestAnimationFrame(draw);
+    if (document.hidden) return;
+    const delta = last ? Math.min((time - last) / 16.67, 2) : 1;
+    last = time;
+    ctx.clearRect(0, 0, width, height);
+    for (const f of flakes) {
+      f.phase += 0.008 * f.sway * delta;
+      f.y += f.speed * delta;
+      f.x += (f.drift + Math.sin(f.phase) * 0.28) * delta;
+      if (f.y > height + 10) Object.assign(f, makeFlake(false));
+      if (f.x < -10) f.x = width + 10;
+      if (f.x > width + 10) f.x = -10;
+
+      ctx.beginPath();
+      ctx.fillStyle = 'rgba(238, 246, 250,' + f.alpha + ')';
+      ctx.arc(f.x, f.y, f.radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  resize();
+  window.addEventListener('resize', resize, { passive: true });
+  document.addEventListener('visibilitychange', () => { last = 0; });
+  frame = requestAnimationFrame(draw);
+  window.addEventListener('pagehide', () => cancelAnimationFrame(frame), { once: true });
+})();
+</script>
+
 </body>
 </html>
